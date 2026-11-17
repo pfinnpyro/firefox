@@ -365,7 +365,17 @@ def prepare_source(target):
             "a manual rebase. Keeping the installed build."
         )
 
-    mozconfig = work / "mozconfig"
+    ensure_mozconfig(work / "mozconfig")
+    return work
+
+
+AUTOCLOBBER = "mk_add_options AUTOCLOBBER=1"
+
+
+def ensure_mozconfig(mozconfig):
+    """Write the build configuration, and make sure an existing one lets the
+    build wipe its objdir by itself. Upstream changes regularly require that
+    (a CLOBBER), and the worktree's objdir is the updater's own."""
     if not mozconfig.exists():
         mozconfig.write_text(
             "ac_add_options --enable-application=browser\n"
@@ -374,7 +384,11 @@ def prepare_source(target):
             "ac_add_options --enable-release\n"
             "ac_add_options --disable-tests\n"
         )
-    return work
+    text = mozconfig.read_text()
+    if AUTOCLOBBER not in text.splitlines():
+        if text and not text.endswith("\n"):
+            text += "\n"
+        mozconfig.write_text(text + AUTOCLOBBER + "\n")
 
 
 def build_package(work):

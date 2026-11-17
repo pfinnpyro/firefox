@@ -5,7 +5,9 @@
 """Tests for the update decisions. Run with: python3 test_profilelock_updater.py"""
 
 import datetime
+import tempfile
 import unittest
+from pathlib import Path
 
 import profilelock_updater as u
 
@@ -75,6 +77,23 @@ class DecideTest(unittest.TestCase):
         build, _ = u.decide(state, nightly("20261110"), [], NOW)
         self.assertIsNone(build)
         self.assertIn("candidate", state)
+
+
+class MozconfigTest(unittest.TestCase):
+    def test_adds_autoclobber_to_new_and_existing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "fresh"
+            u.ensure_mozconfig(fresh)
+            self.assertIn(u.AUTOCLOBBER, fresh.read_text().splitlines())
+
+            existing = Path(tmp) / "existing"
+            existing.write_text("ac_add_options --enable-release")
+            u.ensure_mozconfig(existing)
+            u.ensure_mozconfig(existing)
+            self.assertEqual(
+                existing.read_text(),
+                "ac_add_options --enable-release\n" + u.AUTOCLOBBER + "\n",
+            )
 
 
 class BugIdTest(unittest.TestCase):
